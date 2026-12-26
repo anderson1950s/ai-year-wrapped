@@ -1072,8 +1072,36 @@ function startSkylineAnim(canvas, th) {
 }
 
 let lastExportDataUrl = '';
-function openExportModal(dataUrl, filename, label) {
+async function deliverExportedPng(dataUrl, filename, label) {
   lastExportDataUrl = dataUrl;
+  let copied = false;
+  try {
+    if (navigator.clipboard && navigator.clipboard.write && window.ClipboardItem) {
+      const res = await fetch(dataUrl);
+      const blob = await res.blob();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      copied = true;
+    }
+  } catch (_) {}
+
+  const inIframe = (() => { try { return window.self !== window.top; } catch (_) { return true; } })();
+  if (!inIframe) {
+    try {
+      const a = document.createElement('a');
+      a.download = filename; a.href = dataUrl;
+      document.body.appendChild(a); a.click(); a.remove();
+    } catch (_) {}
+  }
+
+  if (copied) {
+    showToast(inIframe ? `已复制「${label}」高清图到剪贴板！` : `已保存「${filename}」并复制高清图到剪贴板！`);
+    return;
+  }
+  if (!inIframe) {
+    showToast(`已保存高清 PNG：${filename}`);
+    return;
+  }
+  // Fallback preview modal ONLY when inside a sandboxed iframe and clipboard write was blocked
   const img = document.getElementById('expImg');
   const dl = document.getElementById('expDownloadLink');
   const ttl = document.getElementById('expTitle');
@@ -1082,11 +1110,6 @@ function openExportModal(dataUrl, filename, label) {
   if (ttl) ttl.textContent = label + ' · ' + filename;
   const modal = document.getElementById('exportModal');
   if (modal) modal.classList.remove('hidden');
-  try {
-    const a = document.createElement('a');
-    a.download = filename; a.href = dataUrl;
-    document.body.appendChild(a); a.click(); a.remove();
-  } catch (_) {}
 }
 function closeExportModal() {
   const modal = document.getElementById('exportModal');
@@ -1099,12 +1122,13 @@ async function copyExportedImage() {
     const blob = await res.blob();
     await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
     showToast('已复制高清 PNG 到剪贴板，可直接粘贴！');
+    closeExportModal();
   } catch (_) {
     showToast('当前窗口限制剪贴板写入，请直接右键图片「拷贝图像 / 存储图像」');
   }
 }
 
-function exportSkylineWallpaper() {
+async function exportSkylineWallpaper() {
   const th = THEMES[themeKey];
   const W = 2560, H = 1440;
   const canvas = document.createElement('canvas');
@@ -1112,8 +1136,7 @@ function exportSkylineWallpaper() {
   const ctx = canvas.getContext('2d');
   drawIsometricCity(ctx, W, H, th, 1.0, 0, 0, true);
   const fn = `ai-compute-skyline-${DATA.meta.year}-${themeKey}-2560x1440.png`;
-  openExportModal(canvas.toDataURL('image/png'), fn, `3D 算力天际线壁纸 2560×1440（${th.name}）`);
-  showToast('已生成 2560×1440 桌面壁纸预览（右键可另存）');
+  await deliverExportedPng(canvas.toDataURL('image/png'), fn, `3D 算力天际线壁纸 2560×1440（${th.name}）`);
 }
 
 // -------- Inline SVG Visuals --------
@@ -2360,8 +2383,7 @@ async function exportCardPng(idx) {
   if (!dataUrl) {
     dataUrl = exportCardFallbackPng(idx);
   }
-  openExportModal(dataUrl, fn, `${c.title} · 1:1 高清原图`);
-  showToast('已生成 1:1 高清原图（支持一键复制或右键另存）');
+  await deliverExportedPng(dataUrl, fn, `${c.title}`);
 }
 function exportCurrentPng() { exportCardPng(currentIdx); }
 
