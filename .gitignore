@@ -1,0 +1,6 @@
+__pycache__/
+*.pyc
+.DS_Store
+wrapped-*.json
+!examples/demo-2026.json
+ai-year-wrapped-*.html
