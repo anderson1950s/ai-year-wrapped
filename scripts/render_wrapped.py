@@ -32,7 +32,7 @@ HTML_TEMPLATE = r"""<!DOCTYPE html>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <title>__PAGE_TITLE__</title>
-<style>
+<style id="wrappedMainStyle">
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   html, body {
     background: var(--background, #05070e);
@@ -2283,8 +2283,11 @@ async function captureLiveCardDataUrl(cardEl, th) {
     } catch (_) {}
   });
 
-  // Lock crisp sans typography, desktop column layout, and settled animations inside foreignObject
-  const styleText = (document.querySelector('style') || {}).textContent || '';
+  // Collect ALL <style> sheets (so host-injected theme <style> never shadows our main stylesheet)
+  const rawStyles = Array.from(document.querySelectorAll('style')).map(s => s.textContent || '').join('\n');
+  const styleText = rawStyles
+    .replace(/@property\s+--[^{]+\{[^}]*\}/g, '')
+    .replace(/\.grain\s*\{[^}]*\}/g, '');
   const extraCss = `
     * { animation: none !important; transition: none !important; }
     body, .prism-card { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "PingFang SC", "Hiragino Sans GB", "Segoe UI", sans-serif !important; }
